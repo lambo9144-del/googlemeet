@@ -1,0 +1,13 @@
+class MeetSettingsModal {
+ constructor(){this.modal=document.getElementById('settingsModal');this.content=document.getElementById('settingsContent');this.tab='audio';document.querySelectorAll('[data-open-settings]').forEach(b=>b.addEventListener('click',()=>this.open()));document.querySelectorAll('[data-close-settings]').forEach(b=>b.addEventListener('click',()=>this.close()));document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>this.show(b.dataset.tab)));this.stream=null;}
+ open(){this.modal?.classList.remove('hidden');this.show('audio');}
+ close(){this.modal?.classList.add('hidden');this.stream?.getTracks().forEach(t=>t.stop());this.stream=null;}
+ async devices(){return navigator.mediaDevices?.enumerateDevices?.()||[]}
+ async show(tab){this.tab=tab;document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(!this.content)return;
+ if(tab==='general'){this.content.innerHTML='<h3>Keyboard shortcuts</h3><p><kbd>Ctrl</kbd> + <kbd>D</kbd> Microphone</p><p><kbd>Ctrl</kbd> + <kbd>E</kbd> Camera</p><p><kbd>C</kbd> Captions</p>';return;}
+ this.content.innerHTML='<p>Choose your '+(tab==='audio'?'microphone and speaker':'camera')+'.</p><label>'+ (tab==='audio'?'Microphone':'Camera') +'</label><select id="deviceSelect"></select><div class="settings-preview"><video id="settingsVideo" autoplay muted playsinline></video><div id="micMeter" class="meter"></div></div><button class="secondary" id="testDevice">Test '+(tab==='audio'?'microphone':'camera')+'</button>';
+ const devices=await this.devices(),kind=tab==='audio'?'audioinput':'videoinput',sel=document.getElementById('deviceSelect');devices.filter(d=>d.kind===kind).forEach(d=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||kind;sel.append(o)});
+ document.getElementById('testDevice').onclick=async()=>{try{this.stream?.getTracks().forEach(t=>t.stop());this.stream=await navigator.mediaDevices.getUserMedia(tab==='audio'?{audio:{deviceId:sel.value?{exact:sel.value}:undefined}}:{video:{deviceId:sel.value?{exact:sel.value}:undefined}});const v=document.getElementById('settingsVideo');if(tab==='video'){v.srcObject=this.stream;v.classList.remove('hidden')}else{const a=new AudioContext(),src=a.createMediaStreamSource(this.stream),an=a.createAnalyser();src.connect(an);const data=new Uint8Array(an.frequencyBinCount);const meter=document.getElementById('micMeter');const tick=()=>{if(!this.stream)return;an.getByteFrequencyData(data);meter.style.width=(Math.min(100,data.reduce((x,y)=>x+y,0)/data.length/1.3))+'%';requestAnimationFrame(tick)};tick()}}catch(e){alert('Device access failed: '+e.message)}};
+ }
+}
+window.meetSettings=new MeetSettingsModal();

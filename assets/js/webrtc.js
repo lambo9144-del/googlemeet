@@ -1,0 +1,8 @@
+class MeetWebRTC {
+ constructor(signal,localStream,onRemote){this.signal=signal;this.local=localStream;this.onRemote=onRemote;this.peers=new Map();this.config={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun2.l.google.com:19302'}]};}
+ async peer(id,offer=false){if(this.peers.has(id))return this.peers.get(id);const pc=new RTCPeerConnection(this.config);this.peers.set(id,pc);this.local?.getTracks().forEach(t=>pc.addTrack(t,this.local));pc.ontrack=e=>this.onRemote(id,e.streams[0]);pc.onicecandidate=e=>{if(e.candidate)this.signal.sendSignal(id,{type:'ice',candidate:e.candidate})};pc.onnegotiationneeded=async()=>{if(offer){const d=await pc.createOffer();await pc.setLocalDescription(d);await this.signal.sendSignal(id,{type:'offer',description:pc.localDescription})}};return pc;}
+ async connect(id){const pc=await this.peer(id,true);const d=await pc.createOffer();await pc.setLocalDescription(d);await this.signal.sendSignal(id,{type:'offer',description:pc.localDescription});}
+ async receive(msg){const pc=await this.peer(msg.from,false),p=msg.payload||{};if(p.type==='offer'){await pc.setRemoteDescription(p.description);const a=await pc.createAnswer();await pc.setLocalDescription(a);await this.signal.sendSignal(msg.from,{type:'answer',description:pc.localDescription})}else if(p.type==='answer'){await pc.setRemoteDescription(p.description)}else if(p.type==='ice'&&p.candidate){try{await pc.addIceCandidate(p.candidate)}catch(e){console.warn(e)}}}
+ async replaceTrack(kind,track){for(const pc of this.peers.values()){const sender=pc.getSenders().find(s=>s.track?.kind===kind);if(sender)await sender.replaceTrack(track)}}
+ close(){this.peers.forEach(p=>p.close());this.peers.clear();}
+}
